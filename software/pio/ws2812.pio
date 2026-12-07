@@ -1,25 +1,51 @@
+; NEURODOTS - SK6812MINI-HS / WS2812B PIO drivers (Rev 2.0 non-inverting + Rev 1.0 inverting)
+;
+; Timing at 833.333 kHz (1.20 us/bit, 12 cycles/bit -> 100 ns/cycle):
+;   0-bit: HIGH = T1       = 300 ns (SK6812: 300 +/- 150 ns; WS2812B: 220..380 ns)
+;          LOW  = T2 + T3  = 900 ns (SK6812: 900 +/- 150 ns; WS2812B: 580..1600 ns)
+;   1-bit: HIGH = T1 + T2  = 600 ns (SK6812: 600 +/- 150 ns; WS2812B: 580..1000 ns)
+;          LOW  = T3       = 600 ns (SK6812: 600 +/- 150 ns; WS2812B: 580..1000 ns)
+
+; --- Rev 2.0: non-inverting buffer U3 (SN74AHCT1G125) on GPIO26 (idle LOW) ---
 .program ws2812
 .side_set 1
 
-.define public T1 2
-.define public T2 5
-.define public T3 3
+.define public T1 3
+.define public T2 3
+.define public T3 6
 
 .wrap_target
 bitloop:
-    out x, 1       side 1 [T3 - 1] ; Side-set still takes place when instruction stalls
-    jmp !x do_zero side 0 [T1 - 1] ; Branch on the bit we shifted out. Positive pulse
+    out x, 1       side 0 [T3 - 1] ; Drive LOW during T3 and while stalled between frames (reset)
+    jmp !x do_zero side 1 [T1 - 1] ; Rising edge, drive HIGH for T1
 do_one:
-    jmp  bitloop   side 0 [T2 - 1] ; Continue driving high, for a long pulse
+    jmp  bitloop   side 1 [T2 - 1] ; Keep driving HIGH for T2 (total T1+T2 = 600 ns)
 do_zero:
-    nop            side 1 [T2 - 1] ; Or drive low, for a short pulse
+    nop            side 0 [T2 - 1] ; Drive LOW for T2 (total T2+T3 = 900 ns)
+.wrap
+
+; --- Rev 1.0: inverting transistor Q1 on GPIO26 (GPIO idle HIGH -> LED bus LOW) ---
+.program ws2812_inv
+.side_set 1
+
+.define public T1 3
+.define public T2 3
+.define public T3 6
+
+.wrap_target
+bitloop_inv:
+    out x, 1           side 1 [T3 - 1] ; Drive GPIO HIGH (LED bus LOW) during T3 & reset stall
+    jmp !x do_zero_inv side 0 [T1 - 1] ; Drive GPIO LOW (LED bus HIGH) for T1
+do_one_inv:
+    jmp  bitloop_inv   side 0 [T2 - 1] ; Keep GPIO LOW (LED bus HIGH) for T2 (total 600 ns)
+do_zero_inv:
+    nop                side 1 [T2 - 1] ; Drive GPIO HIGH (LED bus LOW) for T2 (total 900 ns)
 .wrap
 
 % c-sdk {
 #include "hardware/clocks.h"
 
 static inline void ws2812_program_init(PIO pio, uint sm, uint offset, uint pin, float freq, bool rgbw) {
-
     pio_gpio_init(pio, pin);
     pio_sm_set_consecutive_pindirs(pio, sm, pin, 1, true);
 
@@ -29,7 +55,24 @@ static inline void ws2812_program_init(PIO pio, uint sm, uint offset, uint pin, 
     sm_config_set_fifo_join(&c, PIO_FIFO_JOIN_TX);
 
     int cycles_per_bit = ws2812_T1 + ws2812_T2 + ws2812_T3;
-    float div = clock_get_hz(clk_sys) / (freq * cycles_per_bit);
+    float div = (float)clock_get_hz(clk_sys) / (freq * (float)cycles_per_bit);
+    sm_config_set_clkdiv(&c, div);
+
+    pio_sm_init(pio, sm, offset, &c);
+    pio_sm_set_enabled(pio, sm, true);
+}
+
+static inline void ws2812_inv_program_init(PIO pio, uint sm, uint offset, uint pin, float freq, bool rgbw) {
+    pio_gpio_init(pio, pin);
+    pio_sm_set_consecutive_pindirs(pio, sm, pin, 1, true);
+
+    pio_sm_config c = ws2812_inv_program_get_default_config(offset);
+    sm_config_set_sideset_pins(&c, pin);
+    sm_config_set_out_shift(&c, false, true, rgbw ? 32 : 24);
+    sm_config_set_fifo_join(&c, PIO_FIFO_JOIN_TX);
+
+    int cycles_per_bit = ws2812_inv_T1 + ws2812_inv_T2 + ws2812_inv_T3;
+    float div = (float)clock_get_hz(clk_sys) / (freq * (float)cycles_per_bit);
     sm_config_set_clkdiv(&c, div);
 
     pio_sm_init(pio, sm, offset, &c);

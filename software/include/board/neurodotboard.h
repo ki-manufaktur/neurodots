@@ -1,10 +1,13 @@
-#ifndef _NEUROSOTBOARD_PICO_H
-#define _NEUROSOTBOARD_PICO_H
+#ifndef _NEURODOTBOARD_H
+#define _NEURODOTBOARD_H
 
-// For board detection
-#define RASPBERRYPI_PICO
+// Board identification
+#define NEURODOTS_BOARD
+#ifndef NEURODOTS_HW_REV
+#define NEURODOTS_HW_REV 2
+#endif
 
-// --- UART ---
+// --- UART (unused on Rev 2.0, kept for Pico SDK defaults) ---
 #ifndef PICO_DEFAULT_UART
 #define PICO_DEFAULT_UART 0
 #endif
@@ -15,7 +18,7 @@
 #define PICO_DEFAULT_UART_RX_PIN 1
 #endif
 
-// --- I2C ---
+// --- I2C (unused on Rev 2.0, kept for Pico SDK defaults) ---
 #ifndef PICO_DEFAULT_I2C
 #define PICO_DEFAULT_I2C 0
 #endif
@@ -26,49 +29,28 @@
 #define PICO_DEFAULT_I2C_SCL_PIN 5
 #endif
 
-// --- SPI ---
-#ifndef PICO_DEFAULT_SPI
-#define PICO_DEFAULT_SPI 0
-#endif
-#ifndef PICO_DEFAULT_SPI_SCK_PIN
-#define PICO_DEFAULT_SPI_SCK_PIN 18
-#endif
-#ifndef PICO_DEFAULT_SPI_TX_PIN
-#define PICO_DEFAULT_SPI_TX_PIN 19
-#endif
-#ifndef PICO_DEFAULT_SPI_RX_PIN
-#define PICO_DEFAULT_SPI_RX_PIN 16
-#endif
-#ifndef PICO_DEFAULT_SPI_CSN_PIN
-#define PICO_DEFAULT_SPI_CSN_PIN 17
-#endif
-
-// --- FLASH ---
-
+// --- FLASH: U2 = W25Q128JVSIQ (16 MB QSPI NOR Flash) ---
 #define PICO_BOOT_STAGE2_CHOOSE_W25Q080 1
 
 #ifndef PICO_FLASH_SPI_CLKDIV
 #define PICO_FLASH_SPI_CLKDIV 2
 #endif
 
+#ifndef PICO_FLASH_SIZE_BYTES
 #define PICO_FLASH_SIZE_BYTES (16 * 1024 * 1024)
+#endif
 
-// Drive high to force power supply into PWM mode (lower ripple on 3V3 at light loads)
-#define PICO_SMPS_MODE_PIN 23
+// --- XOSC startup delay (Y1 = 12 MHz X322512MSB4SI) ---
+#ifndef PICO_XOSC_STARTUP_DELAY_MULTIPLIER
+#define PICO_XOSC_STARTUP_DELAY_MULTIPLIER 64
+#endif
 
 #ifndef PICO_RP2040_B0_SUPPORTED
 #define PICO_RP2040_B0_SUPPORTED 1
 #endif
 
-// The GPIO Pin used to read VBUS to determine if the device is battery powered.
-#ifndef PICO_VBUS_PIN
-#define PICO_VBUS_PIN 24
-#endif
+// --- Neurodots Rev 2.0 hardware pins ---
+#define NEURODOTS_BTN_PIN    12  // SW1 tactile pushbutton (active-LOW to GND)
+#define NEURODOTS_WS2812_PIN 26  // U3 74AHCT1G125 non-inverting buffer -> D1..D32 SK6812MINI-HS
 
-// The GPIO Pin used to monitor VSYS. Typically you would use this with ADC.
-// There is an example in adc/read_vsys in pico-examples.
-#ifndef PICO_VSYS_PIN
-#define PICO_VSYS_PIN 29
-#endif
-
-#endif
+#endif // _NEURODOTBOARD_H

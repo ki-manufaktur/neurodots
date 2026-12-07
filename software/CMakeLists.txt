@@ -666,6 +666,10 @@ endforeach()
 # Inform CMake of the generated headers
 add_custom_target(pio_headers DEPENDS ${GENERATED_HEADERS})
 
+# Hardware revision selector: 1 = Rev 1.0 (inverting Q1 + 8 switch pins), 2 = Rev 2.0 (74AHCT1G125 + 16 SPDT pins)
+set(NEURODOTS_HW_REV 2 CACHE STRING "Neurodots PCB hardware revision (1 or 2)")
+message(STATUS "Configuring Neurodots firmware for HW Rev ${NEURODOTS_HW_REV}")
+
 # Tell CMake where to find the executable source file
 add_executable(${PROJECT_NAME} 
     main.cpp
@@ -674,13 +678,18 @@ add_executable(${PROJECT_NAME}
     model_data.cpp
 )
 
+set_target_properties(${PROJECT_NAME} PROPERTIES OUTPUT_NAME "neurodots_v${NEURODOTS_HW_REV}")
+target_compile_definitions(${PROJECT_NAME} PRIVATE NEURODOTS_HW_REV=${NEURODOTS_HW_REV})
+
 # Create map/bin/hex/uf2 files
 pico_add_extra_outputs(${PROJECT_NAME})
 
 # Link to pico_stdlib (gpio, time, etc. functions)
 target_link_libraries(${PROJECT_NAME} 
     pico_stdlib
+    pico_multicore
     hardware_dma
+    hardware_flash
     pico-tflmicro
     hardware_pio
     hardware_irq

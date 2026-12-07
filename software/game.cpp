@@ -1,9 +1,9 @@
 /* NEURODOTS
- * Copyright (C) 2024 ki-manufaktur.de
+ * Copyright (C) 2024-2026 ki-manufaktur.de
  *
- * This file is part of <your project name>.
+ * This file is part of NEURODOTS.
  *
- * <Your project name> is free software: you can redistribute it and/or modify
+ * NEURODOTS is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation, either version 3 of the License, or
  * (at your option) any later version.
@@ -18,11 +18,11 @@
  */
 
 #include "game.h"
-#include "GpioMap.h"
 
-#include "pico/stdlib.h"
-#include <stdlib.h>
+#include <cstdlib>
 #include <cstdint>
+
+constexpr uint8_t Game::SOLUTION[6][6];
 
 Game::Game()
 {
@@ -35,28 +35,28 @@ void Game::init()
     {
         for (uint8_t j = 0; j < 6; j++)
         {
-            this->maze[i][j] = this->solution[i][j];
+            this->maze[i][j] = Game::SOLUTION[i][j];
         }
     }
-    for (uint8_t i = 0; i < 8; i++) {
+    for (uint8_t i = 0; i < 8; i++)
+    {
         this->switches[i] = 0;
     }
 }
 
-bool Game::check_finish()
+bool Game::check_finish() const
 {
-    bool finish = true;
     for (uint8_t i = 0; i < 6; i++)
     {
         for (uint8_t j = 0; j < 6; j++)
         {
-            if (this->maze[i][j] != this->solution[i][j])
+            if (this->maze[i][j] != Game::SOLUTION[i][j])
             {
-                finish = false;
+                return false;
             }
         }
     }
-    return finish;
+    return true;
 }
 
 void Game::shiftRowRight(uint8_t row)
@@ -97,81 +97,88 @@ void Game::shiftColUp(uint8_t col)
 
 void Game::toggle_switch(uint8_t sw)
 {
+    if (sw >= 8)
+    {
+        return;
+    }
+
     if (sw < 4)
-    { // row
+    {
+        // Right-side switches S5..S8 control rows 1..4
         uint8_t row = 1 + sw;
-        uint8_t status = this->switches[sw];
-        if (status == 0)
-        { // shift right
+        if (this->switches[sw] == 0)
+        {
             this->shiftRowRight(row);
         }
         else
-        { // shift left
+        {
             this->shiftRowLeft(row);
         }
         this->switches[sw] ^= 1;
     }
     else
-    { // column
+    {
+        // Top switches S1..S4 control columns 1..4
         uint8_t col = sw - 3;
-        uint8_t status = this->switches[sw];
-        if (status == 0)
-        { // shift down
+        if (this->switches[sw] == 0)
+        {
             this->shiftColDown(col);
         }
         else
-        { // shift up
+        {
             this->shiftColUp(col);
         }
         this->switches[sw] ^= 1;
     }
 }
 
-void Game::shuffle_dots(uint8_t level, uint32_t seed)
+void Game::sync_switches(const uint8_t target_switches[8])
 {
-    uint16_t level2steps[8] = {3, 6, 10, 15, 25, 50, 100, 500};
-    uint16_t steps = level2steps[level];
-    int8_t last_sw = -1;
-    int8_t sw = -1;
+    for (uint8_t sw = 0; sw < 8; ++sw)
+    {
+        if (this->switches[sw] != target_switches[sw])
+        {
+            this->toggle_switch(sw);
+        }
+    }
+}
+
+void Game::shuffle_dots(uint8_t level, uint32_t seed, const uint8_t physical_switches[8])
+{
+    static constexpr uint16_t level2steps[NUM_DIFFICULTY_LEVELS] = {
+        3, 6, 10, 15, 25, 50, 100, 500
+    };
+
+    if (level >= NUM_DIFFICULTY_LEVELS)
+    {
+        level = NUM_DIFFICULTY_LEVELS - 1;
+    }
 
     srand(seed);
 
-    while (true)
+    for (uint8_t attempt = 0; attempt < 64; ++attempt)
     {
         this->init();
-        steps = level2steps[level];
-        last_sw = -1;
-        sw = -1;
+        uint16_t steps = level2steps[level];
+        int8_t last_sw = -1;
 
         while (steps > 0)
         {
-            sw = rand() % 8;
-            if (sw != last_sw)
+            uint8_t sw = static_cast<uint8_t>(rand() % 8);
+            if (static_cast<int8_t>(sw) != last_sw)
             {
                 this->toggle_switch(sw);
-                last_sw = sw;
+                last_sw = static_cast<int8_t>(sw);
                 steps -= 1;
             }
         }
 
-        // correct switch position
-        for (int8_t gpio = 18; gpio < 22; gpio++)
+        // Align virtual switch states with the real physical slide switches
+        this->sync_switches(physical_switches);
+
+        if (!this->check_finish())
         {
-            if (this->switches[GpioMap[gpio]] != gpio_get(gpio))
-            {
-                this->toggle_switch(GpioMap[gpio]);
-            }
-        }
-        for (uint8_t gpio = 22; gpio < 26; gpio++)
-        {
-            if (this->switches[GpioMap[gpio]] == gpio_get(gpio))
-            {
-                this->toggle_switch(GpioMap[gpio]);
-            }
-        }
-        if (this->check_finish() != true)
-        {
-            break;
+            return;
         }
     }
 }

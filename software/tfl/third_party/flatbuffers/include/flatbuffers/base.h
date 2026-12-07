@@ -55,6 +55,7 @@
 #include <algorithm>
 #include <limits>
 #include <iterator>
+#include <cstdint>
 #include <memory>
 
 #if defined(__unix__) && !defined(FLATBUFFERS_LOCALE_INDEPENDENT)
