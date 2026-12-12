@@ -117,7 +117,7 @@ bool init_tflite()
         return false;
     }
 
-    static tflite::MicroMutableOpResolver<11> resolver;
+    static tflite::MicroMutableOpResolver<12> resolver;
     TfLiteStatus status = kTfLiteOk;
     status = resolver.AddFullyConnected();
     if (status == kTfLiteOk) status = resolver.AddReshape();
@@ -125,6 +125,7 @@ bool init_tflite()
     if (status == kTfLiteOk) status = resolver.AddSub();
     if (status == kTfLiteOk) status = resolver.AddSlice();
     if (status == kTfLiteOk) status = resolver.AddConv2D();
+    if (status == kTfLiteOk) status = resolver.AddDepthwiseConv2D();
     if (status == kTfLiteOk) status = resolver.AddTranspose();
     if (status == kTfLiteOk) status = resolver.AddPad();
     if (status == kTfLiteOk) status = resolver.AddConcatenation();

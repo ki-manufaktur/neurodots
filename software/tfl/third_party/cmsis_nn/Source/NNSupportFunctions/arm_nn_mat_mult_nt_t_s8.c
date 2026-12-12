@@ -39,8 +39,9 @@
  * @{
  */
 
-// Uncomment this to try the experimental dual core support on the RP2040.
-#define TF_LITE_PICO_MULTICORE
+// Disabled for Neurodots v2: TFLite Micro already runs on Core 1 (core1_ai_worker),
+// so calling multicore_reset_core1() inside 1x1 Conv2D would reset Core 1 itself.
+// #define TF_LITE_PICO_MULTICORE
 
 #ifdef TF_LITE_PICO_MULTICORE
 
